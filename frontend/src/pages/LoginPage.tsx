@@ -4,6 +4,7 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Eye, EyeOff, Loader2, Check, AlertCircle } from 'lucide-react';
 import styles from './Auth.module.css';
+import { GOOGLE_OAUTH_URL } from '../lib/api';
 
 const AnimatedChalk = () => {
   const shouldReduceMotion = useReducedMotion();
@@ -128,7 +129,7 @@ export default function LoginPage() {
 
           <div className={styles.oauthContainer}>
             <button
-              onClick={() => window.location.href = import.meta.env.VITE_OAUTH_URL || 'http://localhost:8080/oauth2/authorization/google'}
+              onClick={() => window.location.href = GOOGLE_OAUTH_URL}
               className={styles.googleBtn}
               type="button"
             >
