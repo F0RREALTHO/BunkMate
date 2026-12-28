@@ -1,0 +1,42 @@
+name: Frontend checks
+on:
+  push:
+    branches: [instant-attendance, main]
+    paths: ['frontend/**', '.github/workflows/frontend.yml']
+  pull_request:
+    paths: ['frontend/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - name: Check attendance previews and undo
+        run: |
+          node --experimental-strip-types --input-type=module <<'JS'
+          import { strict as assert } from 'node:assert';
+          import { previewAttendance as preview } from './src/lib/utils.ts';
+          const start = { totalClasses: 4, attendedClasses: 3, requiredPercentage: 75 };
+          const absent = preview(start, 'ABSENT', 1);
+          assert.equal(absent.attendancePercentage, 60);
+          assert.equal(absent.classesNeeded, 3);
+          assert.equal(preview(absent, 'ABSENT', -1).attendancePercentage, 75);
+          assert.equal(preview(start, 'PRESENT', 1).attendancePercentage, 80);
+          const empty = { ...start, totalClasses: 0, attendedClasses: 0 };
+          assert.equal(preview(empty, 'ABSENT', -1), empty);
+          const first = preview(empty, 'PRESENT', 1);
+          assert.equal(preview(first, 'PRESENT', -1).attendancePercentage, null);
+          assert.equal(start.totalClasses, 4);
+          JS
