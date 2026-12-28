@@ -37,7 +37,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
         String googleSubjectId = oAuth2User.getAttribute("sub");
 
         if (email == null || googleSubjectId == null) {
-            getRedirectStrategy().sendRedirect(request, response, "http://localhost:5173/login?error=oauth2_missing_email");
+            getRedirectStrategy().sendRedirect(request, response, frontendUrl.replaceAll("/+$", "") + "/login?error=oauth2_missing_email");
             return;
         }
 
@@ -68,7 +68,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
         }
 
         String jwt = jwtTokenProvider.generateToken(user.getId(), user.getEmail());
-        String targetUrl = frontendUrl + "/oauth2/redirect?token=" + jwt;
+        String targetUrl = frontendUrl.replaceAll("/+$", "") + "/oauth2/redirect?token=" + jwt;
         getRedirectStrategy().sendRedirect(request, response, targetUrl);
     }
 }
