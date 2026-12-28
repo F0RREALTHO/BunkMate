@@ -64,6 +64,7 @@ jobs:
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4173/ >/dev/null
           node tests/attendance.mjs
+          node tests/calendar.mjs
       - name: Verify Google login button with the retired API URL baked into the bundle
         run: |
           VITE_API_URL=https://bunkmate-api.duckdns.org/api npm run build
@@ -72,6 +73,43 @@ jobs:
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4174/ >/dev/null
           node tests/oauth-routing.mjs
+  database-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: bunkmate_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d bunkmate_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/bunkmate_test
+      SPRING_DATASOURCE_USERNAME: test
+      SPRING_DATASOURCE_PASSWORD: test
+      SUPABASE_KEEP_ALIVE_ENABLED: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Verify attendance transactions against Postgres
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw -B test
   container:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 12
