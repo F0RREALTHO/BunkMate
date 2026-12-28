@@ -18,7 +18,7 @@ class ApiClient {
   private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const token = this.getToken();
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...((options.headers as Record<string, string>) || {}),
     };
     if (token) {
@@ -26,9 +26,16 @@ class ApiClient {
     }
 
     const response = await fetch(`${API_BASE}${path}`, {
+      signal: AbortSignal.timeout(options.method ? 20000 : 10000),
       ...options,
       headers,
     });
+
+    if (response.status === 401 && token && token === this.getToken() && !['/auth/login', '/auth/register'].includes(path)) {
+      for (const key of ['token', 'userName', 'userEmail']) localStorage.removeItem(key);
+      window.location.replace('/login');
+      throw new Error('Your session expired. Please sign in again.');
+    }
 
     if (!response.ok) {
       let errorData: ApiError;
