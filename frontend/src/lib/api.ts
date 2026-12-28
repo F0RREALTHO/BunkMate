@@ -8,7 +8,10 @@ import type {
   ApiError,
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+import { resolveApiBase, googleOAuthUrl } from './runtimeConfig';
+
+const API_BASE = resolveApiBase(import.meta.env.VITE_API_URL, window.location.hostname);
+export const GOOGLE_OAUTH_URL = googleOAuthUrl(API_BASE);
 
 class ApiClient {
   private getToken(): string | null {
