@@ -11,7 +11,7 @@ Keep database and Google credentials in Render environment variables. Never comm
 ## Routing
 
 - Register https://bunkmate-api.onrender.com/login/oauth2/code/google with the Google web client. Set SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_REDIRECT_URI to that exact HTTPS callback in Render so proxy forwarding cannot change the registered URI.
-- Set VITE_API_URL to https://bunkmate-api.onrender.com/api in Vercel production. The Google authorization endpoint is derived from the API origin; the old VITE_OAUTH_URL variable is no longer used. Rebuild after changing values.
+- Set VITE_API_URL to https://bunkmate-api.onrender.com/api in Vercel production. The Google authorization endpoint is derived from the API origin; the old VITE_OAUTH_URL variable is no longer used. Rebuild after changing values. The retired bunkmate-api.duckdns.org hostname is automatically migrated to the Render API by the client; replace stale Vercel environment variables with the canonical Render URL when managing the project.
 - Test login, mark and undo with a test subject. Reload to verify persistence. Revert to the last healthy deployment if a release fails.
 
 ## Monitoring
