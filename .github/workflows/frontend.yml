@@ -32,6 +32,9 @@ jobs:
           assert.equal(resolveApiBase(undefined, 'bunkkmate.vercel.app'), production);
           assert.equal(resolveApiBase('http://localhost:8080/api', 'bunkkmate.vercel.app'), production);
           assert.equal(resolveApiBase(undefined, '127.0.0.1'), 'http://localhost:8080/api');
+          assert.equal(resolveApiBase('https://bunkmate-api.duckdns.org/api', 'bunkkmate.vercel.app'), production);
+          assert.equal(resolveApiBase('http://bunkmate-api.duckdns.org/api', 'localhost'), production);
+          assert.equal(googleOAuthUrl(resolveApiBase('https://bunkmate-api.duckdns.org/api', 'bunkkmate.vercel.app')), 'https://bunkmate-api.onrender.com/oauth2/authorization/google');
           assert.equal(googleOAuthUrl(production), 'https://bunkmate-api.onrender.com/oauth2/authorization/google');
           assert.equal(googleOAuthUrl(resolveApiBase('https://example.com/api/', 'bunkkmate.vercel.app')), 'https://example.com/oauth2/authorization/google');
           assert.equal(googleOAuthUrl(resolveApiBase(undefined, 'localhost')), 'http://localhost:8080/oauth2/authorization/google');
@@ -59,6 +62,12 @@ jobs:
           npm run preview -- --host 127.0.0.1 --strictPort &
           curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4173/ >/dev/null
           node tests/attendance.mjs
+      - name: Verify Google login button with the retired API URL baked into the bundle
+        run: |
+          VITE_API_URL=https://bunkmate-api.duckdns.org/api npm run build
+          npm run preview -- --host 127.0.0.1 --port 4174 --strictPort &
+          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4174/ >/dev/null
+          node tests/oauth-routing.mjs
   container:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 12
