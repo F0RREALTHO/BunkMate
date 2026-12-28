@@ -65,6 +65,7 @@ jobs:
           curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4173/ >/dev/null
           node tests/attendance.mjs
           node tests/calendar.mjs
+          node tests/subject-ui.mjs
       - name: Verify Google login button with the retired API URL baked into the bundle
         run: |
           VITE_API_URL=https://bunkmate-api.duckdns.org/api npm run build
