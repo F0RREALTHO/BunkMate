@@ -28,9 +28,6 @@ export default function DashboardPage() {
   // Date/Time State
   const [currentTime, setCurrentTime] = useState(new Date());
   
-  // Date details modal state
-  const [selectedDateRecords, setSelectedDateRecords] = useState<{date: Date, records: AttendanceRecordResponse[]} | null>(null);
-
   const [pending, setPending] = useState<number[]>([]);
   const [issue, setIssue] = useState('');
   const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -274,12 +271,7 @@ export default function DashboardPage() {
             </h2>
             <div className={styles.calendarCard}>
               {historyState === 'error' ? <button onClick={refreshHistory}>History unavailable · Retry</button>
-                : historyState === 'loading' ? <p>Loading history…</p> : <Calendar 
-                history={history} 
-                onDateClick={(date, records) => {
-                  if (records.length > 0) setSelectedDateRecords({date, records});
-                }} 
-              />}
+                : historyState === 'loading' ? <p>Loading history…</p> : <Calendar history={history} />}
             </div>
           </motion.div>
         )}
@@ -303,40 +295,6 @@ export default function DashboardPage() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {selectedDateRecords && (
-          <div className={styles.modalOverlay} onClick={() => setSelectedDateRecords(null)}>
-            <motion.div 
-              className={styles.dateModal}
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3>{selectedDateRecords.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h3>
-              <div className={styles.recordList}>
-                {selectedDateRecords.records.map(record => (
-                  <div key={record.id} className={`${styles.recordItem} ${record.status === 'PRESENT' ? styles.recordItemSafe : styles.recordItemDanger}`}>
-                    <div className={`${styles.statusDot} ${record.status === 'PRESENT' ? styles.presentDot : styles.absentDot}`} />
-                    <div className={styles.recordInfo}>
-                      <span className={styles.recordSubject}>{record.subjectName}</span>
-                      <span className={styles.recordTime}>
-                        {new Date(record.occurredAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                      </span>
-                    </div>
-                    <span className={record.status === 'PRESENT' ? styles.presentText : styles.absentText}>
-                      {record.status === 'PRESENT' ? 'Attended' : 'Missed'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <button className={styles.closeModalBtn} onClick={() => setSelectedDateRecords(null)}>
-                Close
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
