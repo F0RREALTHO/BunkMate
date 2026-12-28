@@ -1,10 +1,10 @@
-name: Frontend checks
+name: BunkMate checks
 on:
   push:
     branches: [instant-attendance, main]
-    paths: ['frontend/**', '.github/workflows/frontend.yml']
+    paths: ['backend/**', 'frontend/**', '.github/workflows/frontend.yml']
   pull_request:
-    paths: ['frontend/**']
+    paths: ['backend/**', 'frontend/**']
 permissions:
   contents: read
 jobs:
@@ -15,10 +15,10 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: npm ci
@@ -40,3 +40,13 @@ jobs:
           assert.equal(preview(first, 'PRESENT', -1).attendancePercentage, null);
           assert.equal(start.totalClasses, 4);
           JS
+  container:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: docker compose -f backend/docker-compose.yml config --quiet
+      - run: docker build -t bunkmate-test backend
+      - run: docker run --rm --entrypoint java bunkmate-test -version
