@@ -238,125 +238,6 @@
   box-shadow: var(--shadow-card);
 }
 
-/* Modal */
-.modalOverlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: var(--space-4);
-}
-
-.dateModal {
-  background: var(--color-surface-card);
-  border-radius: 24px;
-  padding: var(--space-6);
-  width: 100%;
-  max-width: 400px;
-  border: 1px solid var(--color-border-card);
-  box-shadow: var(--shadow-card-hover);
-}
-
-.dateModal h3 {
-  font-size: 1.25rem;
-  margin-bottom: var(--space-6);
-  font-weight: 600;
-}
-
-.recordList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-.recordItem {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: var(--space-3) var(--space-4);
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 12px;
-  border: 1px solid transparent;
-}
-
-.recordItemSafe {
-  background: var(--color-safe-bg);
-  border-color: rgba(110, 231, 183, 0.2);
-}
-
-.recordItemDanger {
-  background: var(--color-danger-bg);
-  border-color: rgba(253, 164, 175, 0.2);
-}
-
-.statusDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.presentDot {
-  background: var(--color-success);
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.4);
-}
-
-.absentDot {
-  background: var(--color-danger);
-  box-shadow: 0 0 8px rgba(248, 113, 113, 0.4);
-}
-
-.recordInfo {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.recordSubject {
-  font-weight: 500;
-  font-size: 0.95rem;
-}
-
-.recordTime {
-  font-size: 0.8rem;
-  color: #85858D;
-}
-
-.presentText {
-  color: var(--color-success);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.absentText {
-  color: var(--color-danger);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.closeModalBtn {
-  width: 100%;
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  border: none;
-  border-radius: 12px;
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.closeModalBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-
 /* Attendance overview */
 .page { background: #f2f6f8; color: var(--color-text-primary); }
 .container { max-width: 1140px; }
@@ -389,4 +270,6 @@
   .container { padding: 12px 12px 48px; }
   .header { border-radius: 18px; margin-bottom: 20px; }
   .headerActions { margin-left: auto; }
+  .calendarCard { padding: 14px 10px; border-radius: 18px; }
+  .calendarSection { margin-top: 28px; padding-top: 24px; border-color: var(--color-border-subtle); }
 }
