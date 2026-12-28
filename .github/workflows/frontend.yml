@@ -23,6 +23,19 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run build
+      - name: Check OAuth URL resolution in local and production builds
+        run: |
+          node --experimental-strip-types --input-type=module <<'JS'
+          import { strict as assert } from 'node:assert';
+          import { resolveApiBase, googleOAuthUrl } from './src/lib/runtimeConfig.ts';
+          const production = 'https://bunkmate-api.onrender.com/api';
+          assert.equal(resolveApiBase(undefined, 'bunkkmate.vercel.app'), production);
+          assert.equal(resolveApiBase('http://localhost:8080/api', 'bunkkmate.vercel.app'), production);
+          assert.equal(resolveApiBase(undefined, '127.0.0.1'), 'http://localhost:8080/api');
+          assert.equal(googleOAuthUrl(production), 'https://bunkmate-api.onrender.com/oauth2/authorization/google');
+          assert.equal(googleOAuthUrl(resolveApiBase('https://example.com/api/', 'bunkkmate.vercel.app')), 'https://example.com/oauth2/authorization/google');
+          assert.equal(googleOAuthUrl(resolveApiBase(undefined, 'localhost')), 'http://localhost:8080/oauth2/authorization/google');
+          JS
       - name: Check attendance previews and undo
         run: |
           node --experimental-strip-types --input-type=module <<'JS'
