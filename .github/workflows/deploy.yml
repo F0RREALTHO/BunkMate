@@ -1,24 +1,38 @@
-name: Deploy to Google Cloud
+name: Deploy API to VM
 
 on:
+  workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [main]
+    paths: ['backend/**']
 
+permissions:
+  contents: read
+concurrency: production-api
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.API_AUTO_DEPLOY == 'true')
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.2
-        with:
-          host: ${{ secrets.GCP_HOST }}
-          username: ${{ secrets.GCP_USERNAME }}
-          key: ${{ secrets.GCP_SSH_KEY }}
-          command_timeout: 10m
-          script: |
-            cd ~/BunkMate
-            git checkout main
-            git pull origin main
-            cd backend
-            docker compose build --no-cache
-            docker compose up -d
+      - name: Update the configured VM
+        env:
+          HOST: ${{ secrets.API_HOST }}
+          USERNAME: ${{ secrets.API_USERNAME }}
+          SSH_KEY: ${{ secrets.API_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.API_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          : "${HOST:?Configure API_HOST}" "${USERNAME:?Configure API_USERNAME}" "${SSH_KEY:?Configure API_SSH_KEY}" "${KNOWN_HOSTS:?Configure API_KNOWN_HOSTS}"
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key" "$RUNNER_TEMP/hosts"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/hosts"
+          ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/hosts" -i "$RUNNER_TEMP/key" "$USERNAME@$HOST" 'bash -se' <<'REMOTE'
+          cd ~/BunkMate
+          git switch main
+          git pull --ff-only origin main
+          cd backend
+          test -s .env
+          docker compose up -d --build
+          curl -fsS --retry 15 --retry-delay 4 --retry-connrefused --max-time 5 http://127.0.0.1:8080/health
+          REMOTE
