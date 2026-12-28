@@ -355,3 +355,38 @@
 .closeModalBtn:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+
+
+/* Attendance overview */
+.page { background: #f2f6f8; color: var(--color-text-primary); }
+.container { max-width: 1140px; }
+.header {
+  padding: clamp(20px, 4vw, 38px);
+  border-radius: 24px;
+  background: linear-gradient(115deg, #132641, #12494e);
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.header .timeWrapper, .header .dateText, .header .timeText, .header .dot,
+.header .overallMeta, .header .overallRatio, .header .subtext { color: #d1e3ee; }
+.header .timeWrapper { flex-wrap: wrap; font-size: .74rem; }
+.header .greeting { font-size: clamp(1.45rem, 4vw, 2.35rem); color: white; overflow-wrap: anywhere; }
+.header .overallPct { font-size: 1.45rem; color: #86f3ce; font-variant-numeric: tabular-nums; }
+.header .iconBtn { color: white; background: #ffffff17; border-radius: 12px; }
+.header .iconBtn:hover { background: #ffffff30; }
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.addCard { min-height: 116px; border: 1px dashed var(--color-text-tertiary); color: var(--color-text-secondary); flex-direction: row; border-radius: 20px; }
+.addCard:hover { color: var(--color-text-primary); background: var(--color-surface-card); }
+.addCard .addIconWrapper { color: inherit; }
+.notice { margin: 16px 0; background: var(--color-surface-card); border-radius: 14px; padding: 16px; }
+.notice button, .calendarCard > button { color: inherit; font-weight: 700; text-decoration: underline; padding: 10px; }
+@media (prefers-color-scheme: dark) {
+  .page { background: #0d121b; --color-surface-card: #171e29; }
+}
+@media (max-width: 560px) {
+  .container { padding: 12px 12px 48px; }
+  .header { border-radius: 18px; margin-bottom: 20px; }
+  .headerActions { margin-left: auto; }
+}
