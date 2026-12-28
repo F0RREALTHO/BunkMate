@@ -59,13 +59,17 @@ jobs:
       - name: Test the production dashboard in Chrome with simulated API responses
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
-          npm run preview -- --host 127.0.0.1 --strictPort &
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4173/ >/dev/null
           node tests/attendance.mjs
       - name: Verify Google login button with the retired API URL baked into the bundle
         run: |
           VITE_API_URL=https://bunkmate-api.duckdns.org/api npm run build
-          npm run preview -- --host 127.0.0.1 --port 4174 --strictPort &
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4174 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4174/ >/dev/null
           node tests/oauth-routing.mjs
   container:
