@@ -41,6 +41,8 @@ public class SecurityConfig {
             )
             .oauth2Login(oauth2 -> oauth2
                 .successHandler(oAuth2LoginSuccessHandler)
+                .failureHandler((request, response, exception) ->
+                    response.sendRedirect(frontendUrl.replaceAll("/+$", "") + "/login?error=oauth2"))
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
