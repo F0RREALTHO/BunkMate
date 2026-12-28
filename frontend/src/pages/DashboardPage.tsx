@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
-import { formatPercentage, generateIdempotencyKey } from '../lib/utils';
+import { formatPercentage, generateIdempotencyKey, previewAttendance } from '../lib/utils';
 import type { DashboardResponse, SubjectResponse } from '../types';
 import SubjectCard from '../components/SubjectCard';
 import AddSubjectModal from '../components/AddSubjectModal';
@@ -31,87 +31,98 @@ export default function DashboardPage() {
   // Date details modal state
   const [selectedDateRecords, setSelectedDateRecords] = useState<{date: Date, records: AttendanceRecordResponse[]} | null>(null);
 
-  const fetchDashboard = useCallback(async () => {
+  const [pending, setPending] = useState<number[]>([]);
+  const [issue, setIssue] = useState('');
+  const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const locks = useRef(new Set<number>());
+  const generation = useRef(0);
+  const historyVersion = useRef(0);
+
+  const refreshHistory = useCallback(async () => {
+    const version = ++historyVersion.current;
     try {
-      const [res, hist] = await Promise.all([
-        api.getDashboard(),
-        api.getAllHistory()
-      ]);
-      setData(res);
-      setHistory(hist);
+      const rows = await api.getAllHistory();
+      if (version !== historyVersion.current) return;
+      setHistory(rows);
+      setHistoryState('ready');
     } catch {
-      // Handle unauthorized
-    } finally {
-      setLoading(false);
+      if (version === historyVersion.current) setHistoryState('error');
     }
   }, []);
 
-  useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
+  const fetchDashboard = useCallback(async () => {
+    if (locks.current.size) return;
+    const version = ++generation.current;
+    setLoading(true);
+    try {
+      const res = await api.getDashboard();
+      if (version !== generation.current) return;
+      setData(res);
+      setIssue('');
+      void refreshHistory();
+    } catch {
+      if (version === generation.current) setIssue('Could not refresh attendance. Check your connection.');
+    } finally {
+      if (version === generation.current) setLoading(false);
+    }
+  }, [refreshHistory]);
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    void fetchDashboard();
+    const reconnect = () => { if (navigator.onLine) void fetchDashboard(); };
+    window.addEventListener('online', reconnect);
+    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => {
+      generation.current++;
+      historyVersion.current++;
+      window.removeEventListener('online', reconnect);
+      clearInterval(timer);
+    };
+  }, [fetchDashboard]);
 
-  const handleAttendance = async (
-    subjectId: number,
-    status: 'PRESENT' | 'ABSENT',
-    onOptimistic: (updated: SubjectResponse) => void
-  ) => {
-    const key = generateIdempotencyKey();
-    try {
-      const updated = await api.recordAttendance(subjectId, status, key);
-      setData(prev => prev ? {
-        ...prev,
-        subjects: prev.subjects.map(s => s.id === subjectId ? updated : s),
-        totalAttended: prev.subjects.reduce((sum, s) => sum + (s.id === subjectId ? updated.attendedClasses : s.attendedClasses), 0),
-        totalClasses: prev.subjects.reduce((sum, s) => sum + (s.id === subjectId ? updated.totalClasses : s.totalClasses), 0),
-        overallPercentage: (() => {
-          const subjects = prev.subjects.map(s => s.id === subjectId ? updated : s);
-          const totalAtt = subjects.reduce((sum, s) => sum + s.attendedClasses, 0);
-          const totalCls = subjects.reduce((sum, s) => sum + s.totalClasses, 0);
-          return totalCls > 0 ? Math.round((totalAtt / totalCls) * 1000) / 10 : null;
-        })(),
-      } : prev);
-      onOptimistic(updated);
-    } catch (err: any) {
-      fetchDashboard();
-      setToast({ message: err.message || 'Failed to update attendance' });
-    }
-  };
+  function replaceSubject(next: SubjectResponse) {
+    setData(prev => {
+      if (!prev) return prev;
+      const subjects = prev.subjects.map(s => s.id === next.id ? next : s);
+      const totalAttended = subjects.reduce((n, s) => n + s.attendedClasses, 0);
+      const totalClasses = subjects.reduce((n, s) => n + s.totalClasses, 0);
+      const overallPercentage = totalClasses ? Math.round(totalAttended * 1000 / totalClasses) / 10 : null;
+      return { ...prev, subjects, totalClasses, totalAttended, overallPercentage };
+    });
+  }
 
-  const handleUndo = async (
-    subjectId: number,
-    status: 'PRESENT' | 'ABSENT',
-    onOptimistic: (updated: SubjectResponse) => void
-  ) => {
+  async function change(before: SubjectResponse, mark: 'PRESENT' | 'ABSENT', step: 1 | -1) {
+    const id = before.id;
+    if (locks.current.has(id) || issue || loading) return;
+    locks.current.add(id);
+    setPending([...locks.current]);
+    replaceSubject(previewAttendance(before, mark, step));
     try {
-      const updated = await api.undoLatestAttendance(subjectId, status);
-      setData(prev => prev ? {
-        ...prev,
-        subjects: prev.subjects.map(s => s.id === subjectId ? updated : s),
-        totalAttended: prev.subjects.reduce((sum, s) => sum + (s.id === subjectId ? updated.attendedClasses : s.attendedClasses), 0),
-        totalClasses: prev.subjects.reduce((sum, s) => sum + (s.id === subjectId ? updated.totalClasses : s.totalClasses), 0),
-        overallPercentage: (() => {
-          const subjects = prev.subjects.map(s => s.id === subjectId ? updated : s);
-          const totalAtt = subjects.reduce((sum, s) => sum + s.attendedClasses, 0);
-          const totalCls = subjects.reduce((sum, s) => sum + s.totalClasses, 0);
-          return totalCls > 0 ? Math.round((totalAtt / totalCls) * 1000) / 10 : null;
-        })(),
-      } : prev);
-      onOptimistic(updated);
-    } catch (err: any) {
-      fetchDashboard();
-      setToast({ message: err.message || 'Failed to undo attendance' });
+      const saved = step === 1
+        ? await api.recordAttendance(id, mark, generateIdempotencyKey())
+        : await api.undoLatestAttendance(id, mark);
+      replaceSubject(saved);
+    } catch {
+      replaceSubject(before);
+      try {
+        replaceSubject(await api.getSubject(id));
+        setToast({ message: before.name + ' · Check the refreshed count before trying again.' });
+      } catch {
+        setIssue('Save unconfirmed. Refresh to check your counts before marking again.');
+      }
+    } finally {
+      locks.current.delete(id);
+      setPending([...locks.current]);
+      if (!locks.current.size) void refreshHistory();
     }
-  };
+  }
 
   const handleLogout = () => {
     logout();
     navigate('/login', { replace: true });
   };
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className={styles.page}>
         <div className={styles.container}>
@@ -132,7 +143,7 @@ export default function DashboardPage() {
   
   const formattedOverall = data?.overallPercentage != null 
     ? formatPercentage(data.overallPercentage)
-    : '0.0%';
+    : '—';
 
   // Sort logic
   subjects = [...subjects].sort((a, b) => {
@@ -196,19 +207,22 @@ export default function DashboardPage() {
                   <span className={styles.overallRatio}>{data.totalAttended}/{data.totalClasses} classes</span>
                 </>
               ) : (
-                <span className={styles.overallMeta}>Welcome to Bunkmate</span>
+                <span className={styles.overallMeta}>{issue ? 'Attendance unavailable' : 'Welcome to BunkMate'}</span>
               )}
             </div>
           </div>
           <div className={styles.headerActions}>
-            <button onClick={() => navigate('/settings')} className={styles.iconBtn} aria-label="Settings">
+            <button disabled={!!pending.length} onClick={() => navigate('/settings')} className={styles.iconBtn} aria-label="Settings">
               <Settings size={20} strokeWidth={2} />
             </button>
-            <button onClick={handleLogout} className={styles.iconBtn} aria-label="Sign out">
+            <button disabled={!!pending.length} onClick={handleLogout} className={styles.iconBtn} aria-label="Sign out">
               <LogOut size={20} strokeWidth={2} />
             </button>
           </div>
         </header>
+        {issue && <div role="alert" className={styles.notice}>
+          {issue} <button disabled={loading || !!pending.length} onClick={fetchDashboard}>{loading ? 'Refreshing…' : 'Refresh'}</button>
+        </div>}
 
         {hasSubjects && (
           <div className={styles.controlsBar}>
@@ -219,29 +233,24 @@ export default function DashboardPage() {
 
         {/* Responsive Subject Grid */}
         <div className={styles.grid}>
-          {subjects.map((subject, index) => (
-            <motion.div 
-              key={subject.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, delay: index * 0.05 }}
-            >
+          {subjects.map(subject => (
+            <div key={subject.id} inert={!!issue || loading}>
               <SubjectCard
                 subject={subject}
-                onAttendance={handleAttendance}
-                onUndo={handleUndo}
-                onClick={() => navigate(`/subjects/${subject.id}`)}
+                saving={pending.includes(subject.id)}
+                onChange={(mark, step) => change(subject, mark, step)}
+                onClick={() => pending.length ? setToast({ message: 'Finishing your save…' }) : navigate('/subjects/' + subject.id)}
               />
-            </motion.div>
+            </div>
           ))}
 
           {/* Inline Add Subject Ghost Card */}
           <motion.button 
-            className={styles.addCard}
+            className={styles.addCard} disabled={!!issue || loading || !!pending.length}
             onClick={() => setShowAddModal(true)}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2, delay: subjects.length * 0.05 }}
+            transition={{ duration: 0.2, delay: 0 }}
             aria-label="Add new subject"
           >
             <div className={styles.addIconWrapper}>
@@ -257,19 +266,20 @@ export default function DashboardPage() {
             className={styles.calendarSection}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: subjects.length * 0.05 + 0.1 }}
+            transition={{ duration: 0.3, delay: 0 }}
           >
             <h2 className={styles.sectionTitle}>
               <CalendarIcon size={20} />
               Attendance History
             </h2>
             <div className={styles.calendarCard}>
-              <Calendar 
+              {historyState === 'error' ? <button onClick={refreshHistory}>History unavailable · Retry</button>
+                : historyState === 'loading' ? <p>Loading history…</p> : <Calendar 
                 history={history} 
                 onDateClick={(date, records) => {
                   if (records.length > 0) setSelectedDateRecords({date, records});
                 }} 
-              />
+              />}
             </div>
           </motion.div>
         )}
